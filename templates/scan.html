@@ -1,0 +1,242 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="row h-100">
+    <div class="col-lg-5 mb-4">
+        <div class="card shadow border-0 rounded-4 h-100">
+            <div class="card-body text-center">
+                <h4 class="fw-bold text-primary mb-3">1. Tải ảnh bài tập</h4>
+                <input type="file" id="imageInput" class="form-control mb-3" accept="image/*">
+                
+                <div class="img-preview-box border rounded-3 d-flex align-items-center justify-content-center bg-light" style="min-height: 300px; overflow: hidden;">
+                    <img id="preview" src="#" alt="Xem trước" style="max-width: 100%; display: none;">
+                    <p id="placeholder-text" class="text-muted">Chưa có ảnh</p>
+                </div>
+
+                <button onclick="processImage()" class="btn btn-primary w-100 mt-3 fw-bold rounded-pill">
+                    <i class="bi bi-magic me-2"></i>Quét văn bản
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow border-0 rounded-4 h-100">
+            <div class="card-body d-flex flex-column">
+                <h4 class="fw-bold text-primary mb-3">2. Bấm vào từ để Dịch & Lưu</h4>
+                
+                <div id="text-container" class="p-3 bg-white border rounded-3 mb-3 flex-grow-1" style="overflow-y: auto; max-height: 400px;">
+                    <span class="text-muted fst-italic">Văn bản sẽ hiện ở đây...</span>
+                </div>
+
+                <div id="translation-box" class="card bg-light border-0 d-none animate__animated animate__fadeInUp">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h3 class="fw-bold text-primary mb-0" id="scan-word">...</h3>
+                                <p class="text-muted mb-1" id="scan-phonetic"></p>
+                            </div>
+                            <button class="btn btn-sm btn-outline-primary rounded-circle" onclick="playAudioScan()">
+                                <i class="bi bi-volume-up-fill"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <span class="badge bg-secondary me-2" id="scan-type">noun</span>
+                            <span class="fw-bold fs-5" id="scan-meaning">...</span>
+                        </div>
+
+                        <button type="button" id="btn-scan-save" class="btn btn-success w-100 fw-bold rounded-pill" onclick="saveWordAsync()">
+                            <i class="bi bi-plus-circle me-2"></i>Lưu vào kho (Không Reload)
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Style cho từng dòng để giống văn bản gốc */
+    .scan-line {
+        display: block;
+        margin-bottom: 8px; /* Khoảng cách giữa các dòng */
+    }
+    .clickable-word {
+        cursor: pointer;
+        padding: 2px 3px;
+        border-radius: 4px;
+        transition: all 0.2s;
+        display: inline-block;
+    }
+    .clickable-word:hover {
+        background-color: #fff3cd;
+        color: #d63384;
+        font-weight: bold;
+    }
+</style>
+
+<script>
+    // Dữ liệu tạm thời của từ đang chọn
+    let currentWordData = {};
+
+    // 1. Preview Ảnh
+    document.getElementById('imageInput').onchange = evt => {
+        const [file] = document.getElementById('imageInput').files;
+        if (file) {
+            document.getElementById('preview').src = URL.createObjectURL(file);
+            document.getElementById('preview').style.display = 'block';
+            document.getElementById('placeholder-text').style.display = 'none';
+        }
+    };
+
+    // 2. Gửi OCR
+    async function processImage() {
+        const fileInput = document.getElementById('imageInput');
+        if(fileInput.files.length === 0) return alert("Vui lòng chọn ảnh!");
+
+        const formData = new FormData();
+        formData.append('image', fileInput.files[0]);
+
+        document.getElementById('text-container').innerHTML = '<div class="text-center"><div class="spinner-border text-primary"></div><p>Đang đọc ảnh...</p></div>';
+
+        try {
+            const res = await fetch('/api/ocr', { method: 'POST', body: formData });
+            const data = await res.json();
+
+            if(data.error) return alert(data.error);
+
+            renderClickableText(data.text);
+
+        } catch(err) {
+            alert("Lỗi OCR: " + err);
+        }
+    }
+
+    // 3. Render Văn bản (GIỮ NGUYÊN DÒNG)
+    function renderClickableText(text) {
+        const container = document.getElementById('text-container');
+        container.innerHTML = ''; 
+
+        // Tách thành từng dòng trước
+        const lines = text.split('\n');
+
+        lines.forEach(line => {
+            if (line.trim().length === 0) return; // Bỏ dòng trống
+
+            const lineDiv = document.createElement('div');
+            lineDiv.className = 'scan-line'; // Class CSS để xuống dòng
+
+            // Tách từ trong dòng
+            const words = line.split(/\s+/);
+            words.forEach(word => {
+                const cleanWord = word.replace(/[^a-zA-Z]/g, ""); // Lọc ký tự đặc biệt
+                
+                if(cleanWord.length > 0) {
+                    const span = document.createElement('span');
+                    span.innerText = word + " ";
+                    span.className = "clickable-word";
+                    span.onclick = () => translateWord(cleanWord);
+                    lineDiv.appendChild(span);
+                } else {
+                    // Ký tự đặc biệt (số, dấu chấm câu...)
+                    lineDiv.appendChild(document.createTextNode(word + " "));
+                }
+            });
+
+            container.appendChild(lineDiv);
+        });
+    }
+
+    // 4. Dịch từ
+    async function translateWord(word) {
+        document.getElementById('translation-box').classList.remove('d-none');
+        document.getElementById('scan-word').innerText = "Đang dịch...";
+        
+        const btnSave = document.getElementById('btn-scan-save');
+        btnSave.disabled = true; // Khóa nút khi đang dịch
+
+        try {
+            const res = await fetch('/api/quick_translate', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({text: word})
+            });
+            const data = await res.json();
+
+            // Lưu dữ liệu vào biến tạm
+            currentWordData = data;
+
+            // Hiển thị
+            document.getElementById('scan-word').innerText = data.word;
+            document.getElementById('scan-meaning').innerText = data.meaning;
+            document.getElementById('scan-type').innerText = data.type || 'noun';
+            document.getElementById('scan-phonetic').innerText = data.phonetic || '';
+
+            // Xử lý nút Lưu
+            if(data.exists) {
+                btnSave.disabled = true;
+                btnSave.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i>Đã có trong kho';
+                btnSave.classList.replace('btn-success', 'btn-secondary');
+            } else {
+                btnSave.disabled = false;
+                btnSave.innerHTML = '<i class="bi bi-plus-circle me-2"></i>Lưu ngay';
+                btnSave.classList.replace('btn-secondary', 'btn-success');
+            }
+
+        } catch(err) {
+            console.error(err);
+        }
+    }
+
+    // 5. [MỚI] Lưu từ KHÔNG RELOAD (AJAX)
+    async function saveWordAsync() {
+        const btnSave = document.getElementById('btn-scan-save');
+        
+        // Hiệu ứng đang lưu
+        btnSave.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang lưu...';
+        btnSave.disabled = true;
+
+        try {
+            const res = await fetch('/api/save_word_async', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    word: currentWordData.word,
+                    meaning: currentWordData.meaning,
+                    type: currentWordData.type,
+                    phonetic: currentWordData.phonetic
+                })
+            });
+            const result = await res.json();
+
+            if (result.success) {
+                // Thành công: Đổi nút thành màu xám, hiện "Đã lưu"
+                btnSave.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i>Lưu thành công!';
+                btnSave.classList.replace('btn-success', 'btn-secondary');
+                // Không reload trang!
+            } else {
+                alert("Lỗi: " + result.message);
+                btnSave.disabled = false;
+                btnSave.innerHTML = 'Thử lại';
+            }
+
+        } catch(err) {
+            alert("Lỗi kết nối server!");
+            btnSave.disabled = false;
+        }
+    }
+
+    // 6. Phát âm
+    function playAudioScan() {
+        const word = document.getElementById('scan-word').innerText;
+        fetch('/api/audio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ word: word })
+        })
+        .then(r => r.blob())
+        .then(blob => new Audio(URL.createObjectURL(blob)).play());
+    }
+</script>
+{% endblock %}

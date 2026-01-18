@@ -1,0 +1,158 @@
+/* --- 1. GLOBAL SETTINGS --- */
+:root {
+    --primary-color: #4e54c8;
+    --secondary-color: #8f94fb;
+    --accent-color: #ff6b6b;
+    --text-color: #2d3436;
+}
+
+body {
+    font-family: 'Outfit', sans-serif; /* Font hiện đại */
+    background-color: #f8f9fa;
+    /* Nền chấm bi mờ tinh tế */
+    background-image: radial-gradient(#dee2e6 1px, transparent 1px);
+    background-size: 20px 20px;
+    color: var(--text-color);
+}
+
+/* --- 2. NAVBAR GLASSMORPHISM --- */
+.glass-navbar {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(0,0,0,0.05);
+    padding: 15px 0;
+    transition: all 0.3s ease;
+}
+
+.gradient-text {
+    background: linear-gradient(45deg, var(--primary-color), var(--accent-color));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 800;
+}
+
+.nav-link:hover {
+    color: var(--primary-color) !important;
+}
+
+/* --- 3. COMPONENTS --- */
+.main-container {
+    padding-top: 100px;
+    min-height: 85vh;
+    padding-bottom: 50px;
+}
+
+.btn-glow {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    border: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.btn-glow:hover {
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(78, 84, 200, 0.4);
+}
+
+/* --- 4. FLASHCARD (Kết hợp: Card đẹp + Chữ to) --- */
+.flip-card {
+    perspective: 1000px;
+    height: 400px; /* Cao hơn chút cho thoáng */
+    cursor: pointer;
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.flip-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+    transform-style: preserve-3d;
+    border-radius: 24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+}
+
+.flip-card.flipped .flip-card-inner {
+    transform: rotateY(180deg);
+}
+
+.flip-card-front, .flip-card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem;
+}
+
+.flip-card-front {
+    background: white;
+    border: 1px solid rgba(0,0,0,0.05);
+}
+
+.flip-card-back {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    transform: rotateY(180deg);
+}
+
+/* Typography cho Flashcard (Lấy từ bản cũ sang cho chữ to) */
+.word-text {
+    font-size: 3.5rem;
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(45deg, var(--primary-color), #2d3436);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.phonetic-text {
+    font-size: 1.5rem;
+    color: #888;
+    font-family: monospace;
+    margin-bottom: 1rem;
+}
+
+.meaning-text {
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+/* --- 5. QUIZ & UTILS --- */
+.card-quiz {
+    border-radius: 24px;
+    border: none;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.05);
+}
+
+.option-btn {
+    border-radius: 12px;
+    font-size: 1.1rem;
+    padding: 15px;
+    transition: all 0.2s;
+    background: white;
+    border: 2px solid #f1f3f5;
+}
+
+.option-btn:hover {
+    background-color: #f8f9fa;
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+    transform: translateX(5px);
+}
+
+.shake { animation: shake 0.5s; }
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+}

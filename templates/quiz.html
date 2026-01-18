@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-7">
+        
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="text-muted"><i class="bi bi-controller me-2"></i>Trò chơi trắc nghiệm</h5>
+            <div class="badge bg-warning text-dark px-3 py-2 rounded-pill shadow-sm">
+                <i class="bi bi-fire text-danger"></i> Chuỗi đúng: <span id="streak-display">0</span>
+            </div>
+        </div>
+
+        <div class="card shadow-lg border-0 card-quiz">
+            <div class="card-header quiz-header text-center py-4 bg-primary text-white" 
+                 style="background: linear-gradient(135deg, #667eea, #764ba2);">
+                <h3 class="m-0 fw-bold">Từ này nghĩa là gì?</h3>
+            </div>
+            
+            <div class="card-body text-center p-5">
+                <h1 class="display-3 mb-4 fw-bold text-primary" style="letter-spacing: 1px;">
+                    {{ word.word }}
+                </h1>
+                
+                <button class="btn btn-light rounded-circle shadow-sm mb-5" 
+                        onclick="playAudio('{{ word.word }}')">
+                    <i class="bi bi-volume-up-fill text-primary fs-3"></i>
+                </button>
+                
+                <div class="d-grid gap-3">
+                    {% for option in options %}
+                    <button class="btn btn-outline-dark btn-lg option-btn shadow-sm py-3 fw-semibold" 
+                           onclick="checkQuizAnswer('{{ option }}', '{{ correct }}', this, '{{ word.id }}')">
+                        {{ option }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="card-footer text-center text-muted bg-white border-0 pb-3">
+                Chọn đáp án đúng nhất để tiếp tục
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+<script>
+    // Lấy điểm số từ bộ nhớ trình duyệt
+    document.addEventListener("DOMContentLoaded", function() {
+        let currentStreak = localStorage.getItem('quizStreak') || 0;
+        document.getElementById('streak-display').innerText = currentStreak;
+    });
+</script>
+{% endblock %}
