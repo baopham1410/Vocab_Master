@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kho Từ Vựng - Vocab Master</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+</head>
+<body class="bg-light">
+
+    <div class="container animate__animated animate__fadeIn" style="margin-top: 120px;">
+        
+        <div class="card shadow-sm border-0 rounded-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h4 class="fw-bold text-primary m-0">
+                    <i class="bi bi-list-stars me-2"></i>Kho từ vựng
+                    <span class="badge bg-primary rounded-pill ms-2 fs-6" id="total-badge">0</span>
+                </h4>
+                <a href="translate.html" class="btn btn-sm btn-outline-primary rounded-pill fw-bold">
+                    <i class="bi bi-plus-lg me-1"></i>Thêm từ
+                </a>
+            </div>
+
+            <div class="card-body bg-light border-bottom">
+                <div class="row g-2 align-items-center">
+                    
+                    <div class="col-lg-5 col-12">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                            <input type="text" id="search-input" class="form-control border-start-0" placeholder="Tìm từ vựng hoặc nghĩa...">
+                        </div>
+                    </div>
+
+                    <div class="col-lg-2 col-6">
+                        <select id="level-select" class="form-select">
+                            <option value="">- Tất cả Level -</option>
+                            <option value="0">Lv.0 (Mới)</option>
+                            <option value="1">Lv.1</option>
+                            <option value="2">Lv.2</option>
+                            <option value="3">Lv.3</option>
+                            <option value="4">Lv.4</option>
+                            <option value="5">Lv.5 (Max)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-lg-3 col-6">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-sort-down"></i></span>
+                            <select id="sort-select" class="form-select">
+                                <option value="newest">Mới thêm (Newest)</option>
+                                <option value="oldest">Cũ nhất trước</option>
+                                <option value="alpha_asc">Từ A -> Z</option>
+                                <option value="alpha_desc">Từ Z -> A</option>
+                                <option value="level_desc">Thuộc nhiều nhất</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-2 col-12">
+                        <button id="btn-reset" class="btn btn-outline-secondary w-100"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-4">Từ vựng</th>
+                                <th>Nghĩa & Loại</th>
+                                <th style="width: 30%;">Mức độ thuộc (Level)</th>
+                                <th>Ngày ôn tiếp</th>
+                                <th class="text-end pe-4">Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vocab-table-body">
+                            <tr>
+                                <td colspan="5" class="text-center py-5">
+                                    <div class="spinner-border text-primary" role="status"></div>
+                                    <p class="mt-2 text-muted">Đang tải dữ liệu...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, auth } from './js/config.js';
+        import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { collection, query, where, getDocs, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        
+        // Load menu
+        import './js/navbar.js';
+
+        // Biến toàn cục lưu danh sách từ
+        let allWords = [];
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                await fetchWords(user.uid);
+            } else {
+                window.location.href = "login.html";
+            }
+        });
+
+        // 1. Hàm lấy dữ liệu từ Firebase
+        async function fetchWords(uid) {
+            try {
+                const q = query(collection(db, "words"), where("uid", "==", uid));
+                const querySnapshot = await getDocs(q);
+                
+                allWords = [];
+                querySnapshot.forEach((doc) => {
+                    // Lấy dữ liệu và gán thêm ID
+                    let data = doc.data();
+                    data.id = doc.id;
+                    // Xử lý ngày tháng (Firebase Timestamp -> JS Date)
+                    if (data.next_review && data.next_review.toDate) {
+                        data.next_review_date = data.next_review.toDate();
+                    } else {
+                        data.next_review_date = new Date();
+                    }
+                    if (data.createdAt && data.createdAt.toDate) {
+                        data.created_date = data.createdAt.toDate();
+                    } else {
+                        data.created_date = new Date(0); // Rất cũ
+                    }
+                    allWords.push(data);
+                });
+
+                // Cập nhật số lượng
+                document.getElementById('total-badge').innerText = allWords.length;
+
+                // Render lần đầu (Sắp xếp mặc định: Mới nhất)
+                filterAndRender();
+
+            } catch (error) {
+                console.error("Lỗi:", error);
+                document.getElementById('vocab-table-body').innerHTML = `<tr><td colspan="5" class="text-center text-danger">Lỗi tải dữ liệu</td></tr>`;
+            }
+        }
+
+        // 2. Hàm Lọc & Sắp xếp & Vẽ bảng (Quan trọng)
+        function filterAndRender() {
+            const searchText = document.getElementById('search-input').value.toLowerCase();
+            const levelFilter = document.getElementById('level-select').value;
+            const sortType = document.getElementById('sort-select').value;
+
+            // A. Lọc
+            let filtered = allWords.filter(w => {
+                const matchText = (w.word || "").toLowerCase().includes(searchText) || (w.meaning || "").toLowerCase().includes(searchText);
+                const matchLevel = levelFilter === "" || (w.level || 0) == levelFilter;
+                return matchText && matchLevel;
+            });
+
+            // B. Sắp xếp
+            filtered.sort((a, b) => {
+                if (sortType === 'newest') return b.created_date - a.created_date;
+                if (sortType === 'oldest') return a.created_date - b.created_date;
+                if (sortType === 'alpha_asc') return a.word.localeCompare(b.word);
+                if (sortType === 'alpha_desc') return b.word.localeCompare(a.word);
+                if (sortType === 'level_desc') return (b.level || 0) - (a.level || 0);
+                return 0;
+            });
+
+            // C. Vẽ HTML
+            const tbody = document.getElementById('vocab-table-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-5 text-muted">Không tìm thấy kết quả nào.</td></tr>`;
+                return;
+            }
+
+            let html = '';
+            const now = new Date();
+
+            filtered.forEach(w => {
+                // Logic tính thanh Level
+                const lv = w.level || 0;
+                const pct = lv < 5 ? lv * 20 : 100;
+                let color = 'secondary';
+                if (lv > 0) color = 'warning';
+                if (lv >= 3) color = 'success';
+                
+                // Logic hiển thị ngày ôn
+                let reviewHtml = '';
+                if (w.next_review_date <= now) {
+                    reviewHtml = `<span class="badge bg-danger">Học ngay</span>`;
+                } else {
+                    // Format ngày: dd/mm HH:MM
+                    const d = w.next_review_date;
+                    const dateStr = `${d.getDate()}/${d.getMonth()+1} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+                    reviewHtml = `<small class="text-muted">${dateStr}</small>`;
+                }
+
+                html += `
+                <tr>
+                    <td class="ps-4">
+                        <a href="detail.html?id=${w.id}" class="fw-bold text-primary text-decoration-none fs-5 d-block" title="Xem chi tiết & Ghi chú">
+                            ${w.word} <i class="bi bi-pencil-square small ms-1" style="font-size: 0.7em;"></i>
+                        </a>
+                        <small class="text-muted">${w.phonetic || ''}</small>
+                    </td>
+                    <td>
+                        <span class="d-block">${w.meaning}</span>
+                        <span class="badge bg-light text-secondary border">${w.type || 'noun'}</span>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold text-${color}">Lv.${lv}</span>
+                            <div class="progress flex-grow-1" style="height: 8px;">
+                                <div class="progress-bar bg-${color}" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${reviewHtml}</td>
+                    <td class="text-end pe-4">
+                        <button class="btn btn-sm btn-outline-danger border-0 btn-delete" data-id="${w.id}">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+
+            // Gán sự kiện xóa
+            document.querySelectorAll('.btn-delete').forEach(btn => {
+                btn.addEventListener('click', handleDelete);
+            });
+        }
+
+        // 3. Hàm Xóa
+        async function handleDelete(e) {
+            if(!confirm("Bạn có chắc muốn xóa từ này?")) return;
+            const btn = e.currentTarget;
+            const id = btn.dataset.id;
+            
+            try {
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+                await deleteDoc(doc(db, "words", id));
+                
+                // Xóa khỏi mảng local và vẽ lại (Không cần tải lại từ server)
+                allWords = allWords.filter(w => w.id !== id);
+                document.getElementById('total-badge').innerText = allWords.length;
+                filterAndRender();
+                
+            } catch (err) {
+                alert("Lỗi xóa: " + err.message);
+                filterAndRender(); // Reset nút
+            }
+        }
+
+        // 4. Lắng nghe sự kiện (Thay đổi input là lọc ngay)
+        document.getElementById('search-input').addEventListener('input', filterAndRender);
+        document.getElementById('level-select').addEventListener('change', filterAndRender);
+        document.getElementById('sort-select').addEventListener('change', filterAndRender);
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            document.getElementById('search-input').value = '';
+            document.getElementById('level-select').value = '';
+            document.getElementById('sort-select').value = 'newest';
+            filterAndRender();
+        });
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dịch & Thêm Từ - Vocab Master</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+</head>
+<body class="bg-light">
+
+    <div class="container animate__animated animate__fadeIn" style="margin-top: 100px;">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card shadow-lg border-0 rounded-4 p-4">
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h2 class="fw-bold gradient-text m-0">Dịch Thuật</h2>
+                        
+                        <div class="bg-light border rounded-pill p-1 d-flex align-items-center shadow-sm">
+                            <span id="lbl-left" class="fw-bold px-3 text-primary">Tiếng Anh</span>
+                            <button id="btn-swap" class="btn btn-outline-primary btn-sm rounded-circle shadow-sm mx-1" style="width: 32px; height: 32px;">
+                                <i class="bi bi-arrow-left-right"></i>
+                            </button>
+                            <span id="lbl-right" class="fw-bold px-3 text-dark">Tiếng Việt</span>
+                        </div>
+                    </div>
+                    
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="position-relative h-100">
+                                <textarea id="input-source" class="form-control rounded-3 shadow-sm fs-5 h-100" rows="5" 
+                                          placeholder="Nhập từ tiếng Anh..."></textarea>
+                                <button class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" 
+                                        onclick="document.getElementById('input-source').value=''; document.getElementById('input-source').focus();">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="position-relative h-100">
+                                <textarea id="output-target" class="form-control rounded-3 shadow-sm fs-5 bg-light fw-bold text-primary h-100" rows="5" 
+                                          readonly placeholder="Kết quả dịch..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 col-md-4 mx-auto mt-4">
+                        <button id="btn-translate" class="btn btn-primary btn-lg rounded-pill fw-bold shadow">
+                            <i class="bi bi-translate me-2"></i>Dịch ngay
+                        </button>
+                    </div>
+
+                    <div id="save-area" class="d-none animate__animated animate__fadeInUp mt-5">
+                        <hr class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold text-success m-0"><i class="bi bi-database-check me-2"></i>Lưu vào Kho từ vựng</h5>
+                            <div id="status-badge"></div>
+                        </div>
+
+                        <div class="card bg-light border-0 p-3 rounded-3">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-muted">TỪ VỰNG (Tiếng Anh)</label>
+                                    <div class="input-group">
+                                        <input type="text" id="res-word" class="form-control fw-bold fs-5 text-dark">
+                                        <button class="btn btn-outline-secondary" id="btn-audio"><i class="bi bi-volume-up-fill"></i></button>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-muted">LOẠI TỪ</label>
+                                    <select id="res-type" class="form-select">
+                                        <option value="noun">Danh từ (noun)</option>
+                                        <option value="verb">Động từ (verb)</option>
+                                        <option value="adj">Tính từ (adj)</option>
+                                        <option value="adv">Trạng từ (adv)</option>
+                                        <option value="phrase">Cụm từ</option>
+                                    </select>
+                                </div>
+
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-muted"><i class="bi bi-card-text me-1"></i>ĐỊNH NGHĨA (ANH - ANH)</label>
+                                    <textarea id="res-en-definition" class="form-control text-muted fst-italic" rows="2" placeholder="English definition..."></textarea>
+                                </div>
+
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-muted">NGHĨA TIẾNG VIỆT</label>
+                                    <input type="text" id="res-meaning" class="form-control fw-bold fs-5 text-dark">
+                                </div>
+
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-muted">PHIÊN ÂM</label>
+                                    <input type="text" id="res-phonetic" class="form-control fst-italic text-muted">
+                                </div>
+                            </div>
+
+                            <div class="d-grid mt-4">
+                                <button id="btn-save" class="btn btn-success btn-lg rounded-pill shadow fw-bold">
+                                    <i class="bi bi-plus-circle me-2"></i>Lưu vào Kho
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, auth } from './js/config.js';
+        import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { collection, addDoc, query, where, getDocs, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import './js/navbar.js';
+
+        onAuthStateChanged(auth, (user) => {
+            if (!user) window.location.href = "login.html";
+        });
+
+        let mode = 'en_to_vi'; 
+
+        document.getElementById('btn-swap').addEventListener('click', () => {
+            const lblLeft = document.getElementById('lbl-left');
+            const lblRight = document.getElementById('lbl-right');
+            const inputSource = document.getElementById('input-source');
+            const outputTarget = document.getElementById('output-target');
+
+            if (mode === 'en_to_vi') {
+                mode = 'vi_to_en';
+                lblLeft.innerText = "Tiếng Việt";
+                lblLeft.classList.replace('text-primary', 'text-dark');
+                lblRight.innerText = "Tiếng Anh";
+                lblRight.classList.replace('text-dark', 'text-primary');
+                inputSource.placeholder = "Nhập từ tiếng Việt...";
+            } else {
+                mode = 'en_to_vi';
+                lblLeft.innerText = "Tiếng Anh";
+                lblLeft.classList.replace('text-dark', 'text-primary');
+                lblRight.innerText = "Tiếng Việt";
+                lblRight.classList.replace('text-primary', 'text-dark');
+                inputSource.placeholder = "Nhập từ tiếng Anh...";
+            }
+
+            const temp = inputSource.value;
+            inputSource.value = outputTarget.value;
+            outputTarget.value = temp;
+            document.getElementById('save-area').classList.add('d-none');
+        });
+
+        document.getElementById('btn-translate').addEventListener('click', async () => {
+            const inputVal = document.getElementById('input-source').value.trim();
+            if (!inputVal) return alert("Bạn chưa nhập gì cả!");
+
+            const btn = document.getElementById('btn-translate');
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Đang dịch...';
+            btn.disabled = true;
+
+            document.getElementById('save-area').classList.add('d-none');
+            const btnSave = document.getElementById('btn-save');
+            btnSave.disabled = false;
+            btnSave.innerHTML = '<i class="bi bi-plus-circle me-2"></i>Lưu vào Kho';
+            btnSave.classList.replace('btn-secondary', 'btn-success');
+            document.getElementById('status-badge').innerHTML = '';
+
+            try {
+                let englishWord = "";
+                let vietnameseMeaning = "";
+
+                if (mode === 'en_to_vi') {
+                    const res = await fetch(`https://api.mymemory.translated.net/get?q=${inputVal}&langpair=en|vi`);
+                    const data = await res.json();
+                    englishWord = inputVal;
+                    vietnameseMeaning = data.responseData.translatedText;
+                } else {
+                    const res = await fetch(`https://api.mymemory.translated.net/get?q=${inputVal}&langpair=vi|en`);
+                    const data = await res.json();
+                    englishWord = data.responseData.translatedText;
+                    vietnameseMeaning = inputVal;
+                }
+
+                const outputTarget = document.getElementById('output-target');
+                if (mode === 'en_to_vi') outputTarget.value = vietnameseMeaning;
+                else outputTarget.value = englishWord;
+
+                document.getElementById('res-word').value = englishWord;
+                document.getElementById('res-meaning').value = vietnameseMeaning;
+                
+                document.getElementById('save-area').classList.remove('d-none');
+
+                await getPhoneticAndDetails(englishWord);
+                checkDuplicate(englishWord);
+
+            } catch (error) {
+                alert("Lỗi dịch: " + error.message);
+            } finally {
+                btn.innerHTML = '<i class="bi bi-translate me-2"></i>Dịch ngay';
+                btn.disabled = false;
+            }
+        });
+
+        async function checkDuplicate(word) {
+            const user = auth.currentUser;
+            const badge = document.getElementById('status-badge');
+            const btnSave = document.getElementById('btn-save');
+            
+            if (word.includes(" ") && word.split(" ").length > 3) {
+                 badge.innerHTML = "";
+                 return;
+            }
+
+            const q = query(collection(db, "words"), where("uid", "==", user.uid), where("word", "==", word));
+            const snapshot = await getDocs(q);
+
+            if (!snapshot.empty) {
+                badge.innerHTML = `<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle"></i> Đã có trong kho</span>`;
+                btnSave.disabled = true;
+                btnSave.innerHTML = 'Đã có trong kho';
+                btnSave.classList.replace('btn-success', 'btn-secondary');
+            } else {
+                badge.innerHTML = `<span class="badge bg-success"><i class="bi bi-check-circle"></i> Từ mới</span>`;
+            }
+        }
+
+        // LẤY PHIÊN ÂM, LOẠI TỪ VÀ ĐỊNH NGHĨA ANH-ANH
+        async function getPhoneticAndDetails(word) {
+            // Reset
+            document.getElementById('res-phonetic').value = "";
+            document.getElementById('res-type').value = "noun";
+            document.getElementById('res-en-definition').value = ""; // Reset ô định nghĩa
+
+            if (!word || word.trim().includes(" ")) {
+                document.getElementById('res-type').value = "phrase";
+                return;
+            }
+
+            try {
+                const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`);
+                if (!res.ok) return; 
+
+                const data = await res.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    const entry = data[0];
+                    
+                    // 1. Phiên âm
+                    const phonetic = entry.phonetic || (entry.phonetics.find(p => p.text)?.text) || "";
+                    document.getElementById('res-phonetic').value = phonetic;
+
+                    // 2. Loại từ & Định nghĩa
+                    if (entry.meanings && entry.meanings.length > 0) {
+                        const meaningObj = entry.meanings[0];
+                        
+                        // Loại từ
+                        const pos = meaningObj.partOfSpeech;
+                        const typeSelect = document.getElementById('res-type');
+                        if (pos.includes("noun")) typeSelect.value = "noun";
+                        else if (pos.includes("verb")) typeSelect.value = "verb";
+                        else if (pos.includes("adj")) typeSelect.value = "adj";
+                        else if (pos.includes("adv")) typeSelect.value = "adv";
+
+                        // Định nghĩa Anh-Anh (Lấy định nghĩa đầu tiên)
+                        if (meaningObj.definitions && meaningObj.definitions.length > 0) {
+                            const def = meaningObj.definitions[0].definition;
+                            document.getElementById('res-en-definition').value = def;
+                        }
+                    }
+                }
+            } catch (e) { 
+                console.log("Không tìm thấy chi tiết từ điển."); 
+            }
+        }
+
+        document.getElementById('btn-save').addEventListener('click', async () => {
+            const user = auth.currentUser;
+            if(!user) return;
+            const btn = document.getElementById('btn-save');
+            
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Đang lưu...';
+            btn.disabled = true;
+
+            try {
+                await addDoc(collection(db, "words"), {
+                    uid: user.uid,
+                    word: document.getElementById('res-word').value,
+                    meaning: document.getElementById('res-meaning').value,
+                    definition_en: document.getElementById('res-en-definition').value, // LƯU THÊM CÁI NÀY
+                    type: document.getElementById('res-type').value,
+                    phonetic: document.getElementById('res-phonetic').value,
+                    level: 0,
+                    next_review: Timestamp.now(),
+                    createdAt: Timestamp.now()
+                });
+
+                btn.innerHTML = '<i class="bi bi-check-lg"></i> Đã lưu!';
+                btn.classList.replace('btn-success', 'btn-secondary');
+
+                document.getElementById('input-source').value = "";
+                document.getElementById('output-target').value = "";
+                document.getElementById('save-area').classList.add('d-none');
+                document.getElementById('input-source').focus();
+
+            } catch (error) {
+                alert("Lỗi lưu: " + error.message);
+                btn.disabled = false;
+                btn.innerHTML = 'Thử lại';
+            }
+        });
+
+        document.getElementById('btn-audio').addEventListener('click', () => {
+            const text = document.getElementById('res-word').value;
+            if ('speechSynthesis' in window) {
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'en-US';
+                window.speechSynthesis.speak(u);
+            }
+        });
+    </script>
+</body>
+</html>

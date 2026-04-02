@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luyện Nghe Chép - Vocab Master</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .mode-switch .btn-check:checked + .btn {
+            background-color: #0d6efd;
+            color: white;
+            border-color: #0d6efd;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    <div class="container animate__animated animate__fadeIn" style="margin-top: 100px; margin-bottom: 50px;">
+        
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="d-flex gap-2">
+                <a href="index.html" class="btn btn-outline-secondary rounded-pill fw-bold">
+                    <i class="bi bi-arrow-left me-2"></i>Trang chủ
+                </a>
+                <button class="btn btn-success rounded-pill fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+                    <i class="bi bi-plus-circle me-2"></i>Thêm câu hỏi
+                </button>
+            </div>
+
+            <div class="btn-group mode-switch" role="group">
+                <input type="radio" class="btn-check" name="mode" id="mode-eng" autocomplete="off" checked>
+                <label class="btn btn-outline-primary" for="mode-eng">Chép tiếng Anh</label>
+
+                <input type="radio" class="btn-check" name="mode" id="mode-vie" autocomplete="off">
+                <label class="btn btn-outline-primary" for="mode-vie">Nghe dịch Việt</label>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="card-header bg-white border-0 pt-4 px-4 d-flex justify-content-between">
+                <h5 class="fw-bold text-primary"><i class="bi bi-headphones me-2"></i>Luyện tập kỹ năng nghe</h5>
+                <span class="badge bg-light text-secondary border">Câu <span id="current-index">1</span></span>
+            </div>
+            
+            <div class="card-body p-4">
+                <div class="text-center mb-4">
+                    <img id="q-image" src="" class="rounded-3 shadow-sm" style="max-height: 200px; max-width: 100%; display:none;">
+                    <button id="btn-toggle-img" class="btn btn-sm btn-link text-decoration-none small">
+                        <i class="bi bi-eye-slash"></i> Ẩn/Hiện hình ảnh
+                    </button>
+                </div>
+
+                <div class="bg-light rounded-pill p-3 mb-4 d-flex align-items-center justify-content-center">
+                    <audio id="q-audio" controls class="w-75"></audio>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-muted small text-uppercase" id="input-label">
+                        Nghe và viết lại những gì bạn nghe thấy (Tiếng Anh):
+                    </label>
+                    <textarea id="user-input" class="form-control form-control-lg border-2" rows="3" placeholder="Gõ nội dung vào đây..."></textarea>
+                    <div class="form-text">Mẹo: Bấm phím <b>Enter</b> để kiểm tra nhanh.</div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button id="btn-hint" class="btn btn-warning text-white fw-bold"><i class="bi bi-lightbulb"></i> Gợi ý</button>
+                    <button id="btn-check" class="btn btn-success flex-grow-1 fw-bold"><i class="bi bi-check-lg"></i> Kiểm tra</button>
+                    <button id="btn-next" class="btn btn-primary fw-bold" disabled>Tiếp theo <i class="bi bi-arrow-right"></i></button>
+                </div>
+
+                <div id="result-box" class="mt-4 p-3 bg-light rounded-3 border d-none">
+                    <h6 class="fw-bold" id="result-title">Kết quả:</h6>
+                    <div class="mb-2">
+                        <span class="text-muted small">Bạn viết:</span>
+                        <div id="user-result-display" class="fs-5"></div>
+                    </div>
+                    <div>
+                        <span class="text-muted small">Đáp án đúng:</span>
+                        <div id="correct-result-display" class="fs-5 fw-bold text-success"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold text-primary"><i class="bi bi-cloud-plus me-2"></i>Thêm Bài Nghe Mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="add-form">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">File Audio (.mp3)</label>
+                            <input type="file" id="inp-file-audio" class="form-control" accept="audio/*" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">File Ảnh (.jpg/.png)</label>
+                            <input type="file" id="inp-file-image" class="form-control" accept="image/*" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Transcript (Tiếng Anh)</label>
+                            <textarea id="inp-transcript" class="form-control" rows="2" placeholder="Ví dụ: A woman is typing..." required></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Dịch nghĩa (Tiếng Việt)</label>
+                            <textarea id="inp-translation" class="form-control" rows="2" placeholder="Ví dụ: Một người phụ nữ đang gõ..."></textarea>
+                        </div>
+                        
+                        <div id="upload-progress" class="progress mb-3 d-none">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 100%">Đang tải lên...</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                    <button type="button" id="btn-save-new" class="btn btn-primary fw-bold">Lưu câu hỏi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="js/dictation.js"></script>
+</body>
+</html>

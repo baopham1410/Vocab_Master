@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học Flashcard - Vocab Master</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+
+    <style>
+        /* CSS CHO HIỆU ỨNG LẬT THẺ 3D */
+        .scene {
+            width: 100%;
+            height: 350px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+        .card-flip {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .is-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .card-front {
+            background: white;
+            color: #333;
+        }
+        .card-back {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            transform: rotateY(180deg);
+            padding: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    <div class="container animate__animated animate__fadeIn" style="margin-top: 100px;">
+        
+        <div id="loading-area" class="text-center mt-5">
+            <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;"></div>
+            <p class="mt-3 text-muted">Đang tìm các từ cần ôn tập...</p>
+        </div>
+
+        <div id="finished-area" class="text-center mt-5 d-none animate__animated animate__zoomIn">
+            <i class="bi bi-trophy-fill text-warning" style="font-size: 5rem;"></i>
+            <h2 class="mt-3 fw-bold display-5">Tuyệt vời!</h2>
+            <p class="text-muted fs-5">Bạn đã hoàn thành mục tiêu ôn tập hôm nay.</p>
+            <div class="mt-4">
+                <a href="index.html" class="btn btn-outline-primary rounded-pill px-4">Về trang chủ</a>
+                <a href="list.html" class="btn btn-primary rounded-pill px-4 ms-2">Xem kho từ</a>
+            </div>
+        </div>
+
+        <div id="game-area" class="row justify-content-center d-none">
+            <div class="col-md-6">
+                <div class="d-flex justify-content-between mb-2 text-muted small">
+                    <span id="progress-text">Từ 1 / ?</span>
+                    <span>SRS Mode</span>
+                </div>
+
+                <div class="scene">
+                    <div class="card-flip" id="flashcard">
+                        
+                        <div class="card-face card-front border">
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <h1 class="display-3 fw-bold text-primary mb-0" id="card-word">...</h1>
+                                <button class="btn btn-light rounded-circle shadow-sm" id="btn-audio" style="width: 50px; height: 50px;">
+                                    <i class="bi bi-volume-up-fill text-primary fs-4"></i>
+                                </button>
+                            </div>
+                            <p class="fs-4 text-muted fst-italic" id="card-phonetic">...</p>
+                            <span class="badge bg-light text-secondary border mt-2" id="card-type">...</span>
+                            <small class="text-muted mt-4 animate__animated animate__flash animate__infinite animate__slower">(Chạm để lật)</small>
+                        </div>
+
+                        <div class="card-face card-back">
+                            <h2 class="fw-bold display-6" id="card-meaning">...</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="action-buttons" class="mt-4 d-flex gap-3 justify-content-center" style="opacity: 0; pointer-events: none; transition: opacity 0.3s;">
+                    <button class="btn btn-danger flex-grow-1 py-3 fw-bold rounded-4 shadow-sm" onclick="handleResult('unknown')">
+                        <i class="bi bi-x-lg me-2"></i>Quên
+                    </button>
+                    <button class="btn btn-success flex-grow-1 py-3 fw-bold rounded-4 shadow-sm" onclick="handleResult('known')">
+                        <i class="bi bi-check-lg me-2"></i>Thuộc
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, auth } from './js/config.js';
+        import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { collection, query, where, getDocs, doc, updateDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        
+        import './js/navbar.js';
+
+        let dueWords = [];
+        let currentIndex = 0;
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                await loadDueWords(user.uid);
+            } else {
+                window.location.href = "login.html";
+            }
+        });
+
+        // 1. Tải các từ cần ôn tập (Logic SRS)
+        async function loadDueWords(uid) {
+            try {
+                // Lấy tất cả từ của user
+                const q = query(collection(db, "words"), where("uid", "==", uid));
+                const snapshot = await getDocs(q);
+                
+                const now = new Date();
+                dueWords = [];
+
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    let nextReview = new Date(); // Mặc định là ôn ngay nếu chưa có ngày
+                    
+                    if(data.next_review && data.next_review.toDate) {
+                        nextReview = data.next_review.toDate();
+                    }
+
+                    // Nếu ngày review <= hiện tại thì thêm vào danh sách
+                    if (nextReview <= now) {
+                        dueWords.push({ id: doc.id, ...data });
+                    }
+                });
+
+                // Trộn ngẫu nhiên danh sách cho đỡ nhàm chán
+                dueWords.sort(() => Math.random() - 0.5);
+
+                document.getElementById('loading-area').classList.add('d-none');
+                
+                if (dueWords.length > 0) {
+                    document.getElementById('game-area').classList.remove('d-none');
+                    renderCard();
+                } else {
+                    document.getElementById('finished-area').classList.remove('d-none');
+                }
+
+            } catch (error) {
+                console.error("Lỗi:", error);
+                alert("Lỗi tải dữ liệu");
+            }
+        }
+
+        // 2. Hiển thị thẻ bài
+        function renderCard() {
+            if (currentIndex >= dueWords.length) {
+                // Hết bài -> Hiện màn hình chúc mừng
+                document.getElementById('game-area').classList.add('d-none');
+                document.getElementById('finished-area').classList.remove('d-none');
+                return;
+            }
+
+            const w = dueWords[currentIndex];
+
+            // Reset trạng thái
+            const card = document.getElementById('flashcard');
+            card.classList.remove('is-flipped');
+            document.getElementById('action-buttons').style.opacity = '0';
+            document.getElementById('action-buttons').style.pointerEvents = 'none';
+
+            // Điền dữ liệu
+            document.getElementById('card-word').innerText = w.word;
+            document.getElementById('card-phonetic').innerText = w.phonetic || '';
+            document.getElementById('card-type').innerText = w.type || 'noun';
+            document.getElementById('card-meaning').innerText = w.meaning;
+            
+            // Cập nhật text tiến độ
+            document.getElementById('progress-text').innerText = `Từ ${currentIndex + 1} / ${dueWords.length}`;
+
+            // Tự động phát âm (Dùng trình duyệt)
+            speak(w.word);
+        }
+
+        // 3. Xử lý Lật thẻ
+        document.getElementById('flashcard').addEventListener('click', () => {
+            document.getElementById('flashcard').classList.add('is-flipped');
+            // Hiện nút bấm sau 0.3s
+            setTimeout(() => {
+                document.getElementById('action-buttons').style.opacity = '1';
+                document.getElementById('action-buttons').style.pointerEvents = 'auto';
+            }, 300);
+        });
+
+        // 4. Phát âm (Dùng Web Speech API thay cho gTTS)
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US'; // Giọng Mỹ
+                utterance.rate = 0.9; // Tốc độ hơi chậm 1 chút cho dễ nghe
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        document.getElementById('btn-audio').addEventListener('click', (e) => {
+            e.stopPropagation(); // Ngăn không cho lật thẻ khi bấm loa
+            const word = document.getElementById('card-word').innerText;
+            speak(word);
+        });
+
+        // 5. Xử lý Kết quả (Logic SRS quan trọng)
+        // Cần gán vào window để HTML gọi được onclick
+        window.handleResult = async (status) => {
+            const w = dueWords[currentIndex];
+            let newLevel = w.level || 0;
+            let daysToAdd = 0;
+
+            if (status === 'known') {
+                // Nếu thuộc: Tăng Level -> Tăng khoảng cách ngày ôn
+                if (newLevel === 0) daysToAdd = 1;
+                else if (newLevel === 1) daysToAdd = 3;
+                else if (newLevel === 2) daysToAdd = 7;
+                else daysToAdd = 14 * (newLevel - 2); // 14, 28, 42...
+                
+                newLevel++;
+            } else {
+                // Nếu quên: Reset về 0 -> Ôn lại ngay ngày mai (hoặc lát nữa)
+                newLevel = 0;
+                daysToAdd = 0; // 0 nghĩa là ôn lại ngay bây giờ (nhưng logic ở đây ta set date = now nên lần sau load lại sẽ thấy)
+            }
+
+            // Tính ngày tiếp theo
+            const nextDate = new Date();
+            nextDate.setDate(nextDate.getDate() + daysToAdd);
+
+            // Cập nhật Firebase
+            try {
+                const docRef = doc(db, "words", w.id);
+                await updateDoc(docRef, {
+                    level: newLevel,
+                    next_review: Timestamp.fromDate(nextDate)
+                });
+            } catch (e) {
+                console.error("Lỗi save progress:", e);
+            }
+
+            // Chuyển sang từ tiếp theo
+            currentIndex++;
+            
+            // Delay xíu cho mượt
+            setTimeout(renderCard, 200);
+        };
+
+    </script>
+</body>
+</html>

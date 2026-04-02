@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nạp Từ Bằng Excel - Vocab Master</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-light">
+
+    <div class="container animate__animated animate__fadeIn" style="margin-top: 120px;">
+        <div class="row justify-content-center">
+            <div class="col-md-9">
+                <div class="card shadow-lg border-0 rounded-4">
+                    <div class="card-header bg-success text-white py-3 text-center" style="background: linear-gradient(135deg, #11998e, #38ef7d);">
+                        <h3 class="fw-bold m-0"><i class="bi bi-file-earmark-spreadsheet me-2"></i>Nạp danh sách từ vựng</h3>
+                    </div>
+                    
+                    <div class="card-body p-5">
+                        
+                        <div class="alert alert-light border shadow-sm rounded-3 mb-4">
+                            <h5 class="fw-bold text-success"><i class="bi bi-lightbulb-fill me-2"></i>Hướng dẫn chuẩn bị file:</h5>
+                            <p class="mb-2">Để nạp từ thành công, file Excel/CSV của bạn <b>bắt buộc</b> phải có dòng đầu tiên (tiêu đề) như sau:</p>
+                            
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm text-center mb-2" style="font-size: 0.9rem;">
+                                    <thead class="table-secondary">
+                                        <tr>
+                                            <th>A (Bắt buộc)</th>
+                                            <th>B (Bắt buộc)</th>
+                                            <th>C (Tùy chọn)</th>
+                                            <th>D (Tùy chọn)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="fw-bold text-primary">word</td>
+                                            <td class="fw-bold text-primary">meaning</td>
+                                            <td>type</td>
+                                            <td>phonetic</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted fst-italic">Hello</td>
+                                            <td class="text-muted fst-italic">Xin chào</td>
+                                            <td class="text-muted fst-italic">noun</td>
+                                            <td class="text-muted fst-italic">/həˈləʊ/</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="d-flex gap-2 mt-3">
+                                <button id="btn-download-template" class="btn btn-sm btn-outline-success fw-bold">
+                                    <i class="bi bi-download me-1"></i> Tải file mẫu (.xlsx)
+                                </button>
+                                <small class="text-muted align-self-center fst-italic ms-2">*Tải file này về, điền từ vào rồi nạp lên.</small>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Chọn file từ máy tính</label>
+                            <input type="file" id="file-input" class="form-control form-control-lg" accept=".xlsx, .xls, .csv">
+                        </div>
+
+                        <div id="progress-area" class="d-none mb-4">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fw-bold text-primary" id="progress-text">Đang xử lý...</span>
+                                <span class="fw-bold text-primary" id="progress-percent">0%</span>
+                            </div>
+                            <div class="progress" style="height: 10px;">
+                                <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div id="log-area" class="border rounded p-3 bg-white d-none" style="max-height: 200px; overflow-y: auto; font-size: 0.9rem; background-color: #f8f9fa;">
+                        </div>
+
+                        <button id="btn-upload" class="btn btn-success btn-lg w-100 rounded-pill fw-bold mt-4" disabled>
+                            <i class="bi bi-cloud-upload-fill me-2"></i>Bắt đầu Nạp từ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, auth } from './js/config.js';
+        import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { collection, addDoc, query, where, getDocs, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        
+        import './js/navbar.js';
+
+        let jsonData = []; 
+
+        onAuthStateChanged(auth, (user) => {
+            if (!user) window.location.href = "login.html";
+        });
+
+        // --- TÍNH NĂNG TẢI FILE MẪU ---
+        document.getElementById('btn-download-template').addEventListener('click', () => {
+            // Tạo dữ liệu mẫu
+            const wb = XLSX.utils.book_new();
+            const ws_data = [
+                ["word", "meaning", "type", "phonetic"], // Header chuẩn
+                ["Hello", "Xin chào", "noun", "/həˈləʊ/"],
+                ["Apple", "Quả táo", "noun", "/ˈæpl/"],
+                ["Run", "Chạy", "verb", "/rʌn/"]
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(ws_data);
+            XLSX.utils.book_append_sheet(wb, ws, "TuVungMau");
+            
+            // Tải xuống
+            XLSX.writeFile(wb, "Mau_Nap_Tu_Vung.xlsx");
+        });
+
+        // --- XỬ LÝ ĐỌC FILE (SẠCH SẼ, KHÔNG LOG RÁC) ---
+        document.getElementById('file-input').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            
+            reader.onload = (evt) => {
+                try {
+                    const data = evt.target.result;
+                    
+                    // Giải mã UTF-8 để hỗ trợ tiếng Việt
+                    const decoder = new TextDecoder("utf-8");
+                    const csvString = decoder.decode(data);
+
+                    // Đọc bằng SheetJS
+                    const workbook = XLSX.read(csvString, { type: 'string' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    jsonData = XLSX.utils.sheet_to_json(worksheet);
+                    
+                    if (jsonData.length > 0) {
+                        const firstRow = jsonData[0];
+                        const keys = Object.keys(firstRow);
+                        const hasWord = keys.some(k => k.toLowerCase() === 'word');
+                        const hasMeaning = keys.some(k => k.toLowerCase() === 'meaning');
+
+                        if (!hasWord || !hasMeaning) {
+                            alert("File thiếu cột 'word' hoặc 'meaning'! Hãy tải file mẫu về để xem cấu trúc.");
+                            document.getElementById('btn-upload').disabled = true;
+                            jsonData = [];
+                        } else {
+                            document.getElementById('btn-upload').disabled = false;
+                            document.getElementById('btn-upload').innerHTML = `Bắt đầu Nạp (${jsonData.length} từ)`;
+                        }
+                    } else {
+                        alert("File rỗng!");
+                    }
+                } catch (err) {
+                    alert("Lỗi đọc file: " + err.message);
+                }
+            };
+            
+            reader.readAsArrayBuffer(file);
+        });
+
+        // --- XỬ LÝ UPLOAD ---
+        document.getElementById('btn-upload').addEventListener('click', async () => {
+            const user = auth.currentUser;
+            if (!user || jsonData.length === 0) return;
+
+            const btn = document.getElementById('btn-upload');
+            const progressArea = document.getElementById('progress-area');
+            const progressBar = document.getElementById('progress-bar');
+            const logArea = document.getElementById('log-area');
+
+            btn.disabled = true;
+            progressArea.classList.remove('d-none');
+            logArea.classList.remove('d-none');
+            logArea.innerHTML = '';
+
+            let successCount = 0;
+            let skipCount = 0;
+
+            const existingWords = new Set();
+            try {
+                const q = query(collection(db, "words"), where("uid", "==", user.uid));
+                const snapshot = await getDocs(q);
+                snapshot.forEach(doc => existingWords.add(doc.data().word.toLowerCase()));
+            } catch (e) { }
+
+            for (let i = 0; i < jsonData.length; i++) {
+                const item = jsonData[i];
+                
+                const getVal = (key) => {
+                    const foundKey = Object.keys(item).find(k => k.toLowerCase() === key);
+                    return foundKey ? String(item[foundKey]).trim() : "";
+                };
+
+                const word = getVal('word');
+                const meaning = getVal('meaning');
+                const type = getVal('type') || "noun";
+                const phonetic = getVal('phonetic') || "";
+                
+                if (!word || !meaning) continue;
+
+                if (existingWords.has(word.toLowerCase())) {
+                    logArea.innerHTML += `<div class="text-warning small mb-1"><i class="bi bi-exclamation-circle"></i> Bỏ qua: <b>${word}</b> (Đã có)</div>`;
+                    skipCount++;
+                } else {
+                    try {
+                        await addDoc(collection(db, "words"), {
+                            uid: user.uid,
+                            word: word,
+                            meaning: meaning,
+                            type: type,
+                            phonetic: phonetic,
+                            level: 0,
+                            next_review: Timestamp.now(),
+                            createdAt: Timestamp.now()
+                        });
+                        logArea.innerHTML += `<div class="text-success small mb-1"><i class="bi bi-check"></i> Đã thêm: <b>${word}</b></div>`;
+                        successCount++;
+                        existingWords.add(word.toLowerCase());
+                    } catch (error) {
+                        logArea.innerHTML += `<div class="text-danger small mb-1">Lỗi: ${word}</div>`;
+                    }
+                }
+
+                const percent = Math.round(((i + 1) / jsonData.length) * 100);
+                progressBar.style.width = `${percent}%`;
+                document.getElementById('progress-percent').innerText = `${percent}%`;
+                logArea.scrollTop = logArea.scrollHeight;
+            }
+
+            btn.innerHTML = `<i class="bi bi-check-lg"></i> Hoàn tất!`;
+            btn.classList.replace('btn-success', 'btn-secondary');
+            
+            alert(`Thành công! Đã thêm ${successCount} từ. Bỏ qua ${skipCount} từ trùng.`);
+            
+            setTimeout(() => {
+                window.location.href = "list.html";
+            }, 2000);
+        });
+    </script>
+</body>
+</html>
